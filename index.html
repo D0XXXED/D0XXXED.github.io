@@ -170,14 +170,12 @@
                 }
 
                 const folders = await response.json();
+                console.log('📁 רשימת תיקיות קיימות ב-games/:', JSON.stringify(folders, null, 2));
                 
                 if (!Array.isArray(folders)) {
-                    console.error('❌ התשובה לא תואמת לצפוי:', folders);
                     throw new Error('התשובה לא תואמת לצפוי');
                 }
 
-                console.log('📁 רשימת תיקיות קיימות ב-games/:', JSON.stringify(folders, null, 2));
-                
                 const gameFolders = folders.filter(item => item.type === 'dir').map(folder => folder.path);
                 console.log('🎮 תיקיות משחקים (dirs):', gameFolders);
 
@@ -190,27 +188,11 @@
                             const gameData = await jsonResponse.json();
                             console.log('✅ קיבלתי נתונים משחק:', gameData);
                             
-                            // 🔑 הוסבר מרכזי: אנחנו לוקחים את ה-path המלא של התמונה מה-README.json!
-                            // אם כתוב `'games/LittleChef/THUMBNAIL.jpg'` - זה כבר path נכון ל-root!
+                            // 🔑 הוסבר נכון: /games/{folderName}/{thumbnail}
                             let thumbnailUrl = gameData.thumbnail;
-                            
-                            // בדיקה: האם ה-thmnbail כתוב ככתובת מלאה או יחסית?
                             if (thumbnailUrl && !thumbnailUrl.startsWith('http')) {
-                                // אם כתוב יחסית לתיקיה, נסחוף אותו ל-root
                                 const folderName = folder.split('/').pop();
-                                
-                                // נסה להמיר את ה-path ללא הדרישות שמתחילות ב-'./' או ''
-                                let relativeThumbnail = thumbnailUrl;
-                                if (relativeThumbnail.startsWith('./')) {
-                                    relativeThumbnail = relativeThumbnail.substring(2);
-                                }
-                                if (relativeThumbnail.startsWith('..')) {
-                                    // תמונה מה-ROOT של המשחקים - זה כבר נכון!
-                                    thumbnailUrl = relativeThumbnail;
-                                } else {
-                                    // מוסיפים את התיקיה ל-path
-                                    thumbnailUrl = `${folderName}/${relativeThumbnail}`;
-                                }
+                                thumbnailUrl = `/games/${folderName}/${thumbnailUrl}`;
                             }
                             
                             console.log('📸 path הסופי לתמונה:', thumbnailUrl);
