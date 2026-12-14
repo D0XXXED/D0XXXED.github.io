@@ -48,4 +48,214 @@
             100% { transform: scale(1); }
         }
 
-        .games
+        .games-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .game-card {
+            background: linear-gradient(145deg, #ffffff, #f0f0f0);
+            border-radius: 25px;
+            padding: 20px;
+            box-shadow: 
+                8px 8px 16px rgba(0,0,0,0.2),
+                -4px -4px 8px rgba(255,255,255,0.4);
+            text-decoration: none;
+            color: #333;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .game-card:hover {
+            transform: translateY(-15px) rotate(2deg);
+            box-shadow: 
+                15px 15px 30px rgba(0,0,0,0.3),
+                -7px -7px 15px rgba(255,255,255,0.5);
+        }
+
+        .game-card:nth-child(even):hover {
+            transform: translateY(-15px) rotate(-2deg);
+        }
+
+        .thumbnail-container {
+            width: 100%;
+            height: 180px;
+            border-radius: 20px;
+            overflow: hidden;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .thumbnail {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+
+        .game-card:hover .thumbnail {
+            transform: scale(1.1);
+        }
+
+        .game-title {
+            font-size: 1.6em;
+            margin-bottom: 8px;
+            color: #4a4a4a;
+            text-align: center;
+        }
+
+        .game-description {
+            font-size: 0.95em;
+            line-height: 1.6;
+            color: #666;
+            text-align: center;
+            padding: 0 15px;
+        }
+
+        .empty-state {
+            text-align: center;
+            font-size: 1.3em;
+            opacity: 0.8;
+            padding: 60px 20px;
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5em; }
+            .games-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+            .thumbnail-container { height: 140px; }
+        }
+
+        @media (max-width: 480px) {
+            h1 { font-size: 2em; }
+            .games-grid { grid-template-columns: 1fr; max-width: 500px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎮 המשחקייה של ניב 🎮</h1>
+        <p class="subtitle">התחברו לעולם המשחקים!</p>
+    </div>
+
+    <div id="gamesContainer" class="games-grid"></div>
+
+    <script>
+        // 🔧 הגדרות ה-repo שלך
+        const REPO_USER = 'D0XXXED';
+        const REPO_NAME = 'D0XXXED.github.io';
+        
+        const GITHUB_API_BASE = `https://api.github.com/repos/${REPO_USER}/${REPO_NAME}`;
+        const CONTENTS_ENDPOINT = `${GITHUB_API_BASE}/contents/games`;
+
+        // מערך של כל המשחקים עם המידע מה-JSON
+        let allGamesData = [];
+
+        async function fetchGames() {
+            try {
+                console.log('מנסה להוריד רשימת תיקיות משחקים...');
+                
+                const response = await fetch(CONTENTS_ENDPOINT);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`גישה נכשלה: ${response.status} - ${errorText}`);
+                }
+
+                console.log('תשובה מה-Server:', response.status);
+                const folders = await response.json();
+                
+                if (!Array.isArray(folders)) {
+                    throw new Error('התשובה לא תואמת לצפוי');
+                }
+
+                // מציגים את כל התיקיות שנמצאות
+                console.log('רשימת תיקיות:', folders);
+                
+                const gameFolders = folders.filter(item => item.type === 'dir').map(folder => folder.path);
+                console.log('תיקיות משחקים נפלטות:', gameFolders);
+
+                // עבור לכל תיקייה ומחפש את הקובץ README.json
+                for (const folder of gameFolders) {
+                    try {
+                        const jsonResponse = await fetch(`${folder}/README.json`);
+                        
+                        if (jsonResponse.ok) {
+                            const gameData = await jsonResponse.json();
+                            console.log('קיבלתי נתונים משחק:', gameData);
+                            
+                            // מתאימים את ה-paths כדי שיהיו נגישים מ-root של GitHub Pages
+                            let thumbnailUrl = gameData.thumbnail;
+                            if (thumbnailUrl && !thumbnailUrl.startsWith('http')) {
+                                // מורידים את התיקיה מה-Path המלא ומשתמשים בה כתובת לתמונה
+                                const folderName = folder.split('/').pop();
+                                thumbnailUrl = `/${folderName}/${thumbnailUrl}`;
+                            }
+                            
+                            allGamesData.push({
+                                ...gameData,
+                                id: folder,
+                                path: folder,
+                                fullThumbnail: thumbnailUrl
+                            });
+                        } else {
+                            console.warn(`README.json לא נמצא ב-${folder}`);
+                        }
+                    } catch (error) {
+                        console.error(`שגיאה בקריאת JSON ל-${folder}:`, error);
+                    }
+                }
+
+                // מציגים את המשחקים אם קיבלנו נתונים
+                if (allGamesData.length > 0) {
+                    renderGames(allGamesData);
+                } else {
+                    document.getElementById('gamesContainer').innerHTML = 
+                        `<div class="empty-state">🎮 לא נמצאו משחקים<br><br>ודא שקיימים קבצים README.json בכל תיקייה</div>`;
+                }
+
+            } catch (error) {
+                console.error('שגיאה:', error);
+                document.getElementById('gamesContainer').innerHTML = 
+                    `<div class="empty-state">❌ ${error.message}<br><br>קבל את ה-console ב-browser כדי לראות יותר פרטים</div>`;
+            }
+        }
+
+        function renderGames(games) {
+            const container = document.getElementById('gamesContainer');
+            
+            if (games.length === 0) {
+                container.innerHTML = `<div class="empty-state">🎮 טען משחקים ל-repo כדי להתחיל!</div>`;
+                return;
+            }
+
+            const cardsHtml = games.map(game => createGameCard(game)).join('');
+            container.innerHTML = cardsHtml;
+        }
+
+        function createGameCard(game) {
+            // אם אין תמונה, משתמשים ב-THUMBNAIL.jpg מה-root של המשחק
+            const thumbnailSrc = game.thumbnail || `${game.path}/THUMBNAIL.jpg` || 'https://via.placeholder.com/600x400?text=No+Thumbnail';
+            
+            return `
+                <a href="${game.path}/index.html" class="game-card" target="_blank">
+                    <div class="thumbnail-container">
+                        <img src="${thumbnailSrc}" alt="${game.name || game.id}" class="thumbnail">
+                    </div>
+                    <h2 class="game-title">${game.name || 'משחק חדש'}</h2>
+                    <p class="game-description">${game.description || ''}</p>
+                </a>
+            `;
+        }
+
+        fetchGames();
+    </script>
+</body>
+</html>
