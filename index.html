@@ -147,59 +147,74 @@
     <div id="gamesContainer" class="games-grid"></div>
 
     <script>
-        // 👇 כאן אתה מעדכן את שם ה-repo שלך 👇
+        // 👇 מעדכנים את הפרטים של ה-repo שלך כאן 👇
         const REPO_USER = 'D0XXXED';
         const REPO_NAME = 'D0XXXED.github.io';
         
-        // קבועי דרך המידע מה JSON
         const GITHUB_API_BASE = `https://api.github.com/repos/${REPO_USER}/${REPO_NAME}`;
         const CONTENTS_ENDPOINT = `${GITHUB_API_BASE}/contents/games`;
-        const FILE_ENDPOINT_TEMPLATE = `${GITHUB_API_BASE}/contents/games/{folder}/README.json`;
 
-        // מערך של כל התיקיות עם מידע מה-JSON
+        // מערך של כל המשחקים עם המידע מה-JSON
         let allGamesData = [];
 
         async function fetchGames() {
             try {
+                console.log('מנסה להוריד רשימת תיקיות משחקים...');
+                
                 const response = await fetch(CONTENTS_ENDPOINT);
                 
                 if (!response.ok) {
-                    throw new Error('נכשל בהורדת רשימת המשחקים');
+                    const errorText = await response.text();
+                    throw new Error(`גישה נכשלה: ${response.status} - ${errorText}`);
                 }
 
+                console.log('תשובה מה-servicer:', response.status);
                 const folders = await response.json();
-                const gameFolders = folders.filter(item => item.type === 'dir' && item.name.startsWith('game')).map(folder => folder.path);
+                
+                if (!Array.isArray(folders)) {
+                    throw new Error('התשובה לא תואמת לצפוי');
+                }
 
+                // מציגים את כל התיקיות שנמצאות
+                console.log('רשימת תיקיות:', folders);
+                
+                const gameFolders = folders.filter(item => item.type === 'dir').map(folder => folder.path);
+                console.log('תיקיות משחקים נפלטות:', gameFolders);
+
+                // עבור לכל תיקייה ומחפש את הקובץ README.json
                 for (const folder of gameFolders) {
                     try {
-                        // קריאה ל-JSON של המשחק
                         const jsonResponse = await fetch(`${folder}/README.json`);
+                        
                         if (jsonResponse.ok) {
                             const gameData = await jsonResponse.json();
+                            console.log('קיבלתי נתונים משחק:', gameData);
+                            
                             allGamesData.push({
                                 ...gameData,
                                 id: folder,
                                 path: folder
                             });
                         } else {
-                            console.warn(`JSON לא נמצא ב-${folder}`);
+                            console.warn(`README.json לא נמצא ב-${folder}`);
                         }
                     } catch (error) {
                         console.error(`שגיאה בקריאת JSON ל-${folder}:`, error);
                     }
                 }
 
+                // מציגים את המשחקים אם קיבלנו נתונים
                 if (allGamesData.length > 0) {
                     renderGames(allGamesData);
                 } else {
                     document.getElementById('gamesContainer').innerHTML = 
-                        `<div class="empty-state">🎮 טען משחקים ל-repo כדי להתחיל!</div>`;
+                        `<div class="empty-state">🎮 לא נמצאו משחקים<br><br>ודא שקיימים קבצים README.json בכל תיקייה</div>`;
                 }
 
             } catch (error) {
                 console.error('שגיאה:', error);
                 document.getElementById('gamesContainer').innerHTML = 
-                    `<div class="empty-state">❌ ${error.message}<br><br>ודא שהתיקיה "games" קיימת ב-REPO</div>`;
+                    `<div class="empty-state">❌ ${error.message}<br><br>קבל את ה-console ב-browser כדי לראות יותר פרטים</div>`;
             }
         }
 
@@ -207,7 +222,7 @@
             const container = document.getElementById('gamesContainer');
             
             if (games.length === 0) {
-                container.innerHTML = `<div class="empty-state">🎮 טען את המשחקים שלך ל-REPO כדי להתחיל!</div>`;
+                container.innerHTML = `<div class="empty-state">🎮 טען משחקים ל-repo כדי להתחיל!</div>`;
                 return;
             }
 
