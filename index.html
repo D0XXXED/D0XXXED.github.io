@@ -160,27 +160,26 @@
 
         async function fetchGames() {
             try {
-                console.log('מנסה להוריד רשימת תיקיות משחקים...');
+                console.log('🚀 מתחילים להוריד משחקים...');
                 
                 const response = await fetch(CONTENTS_ENDPOINT);
+                console.log('📡 status:', response.status, 'ok:', response.ok);
                 
                 if (!response.ok) {
-                    const errorText = await response.text();
-                    throw new Error(`גישה נכשלה: ${response.status} - ${errorText}`);
+                    throw new Error(`גישה נכשלה: ${response.status}`);
                 }
 
-                console.log('תשובה מה-Server:', response.status);
                 const folders = await response.json();
                 
                 if (!Array.isArray(folders)) {
+                    console.error('❌ התשובה לא תואמת לצפוי:', folders);
                     throw new Error('התשובה לא תואמת לצפוי');
                 }
 
-                // מציגים את כל התיקיות שנמצאות
-                console.log('רשימת תיקיות:', folders);
+                console.log('📁 רשימת תיקיות קיימות ב-games/:', JSON.stringify(folders, null, 2));
                 
                 const gameFolders = folders.filter(item => item.type === 'dir').map(folder => folder.path);
-                console.log('תיקיות משחקים נפלטות:', gameFolders);
+                console.log('🎮 תיקיות משחקים (dirs):', gameFolders);
 
                 // עבור לכל תיקייה ומחפש את הקובץ README.json
                 for (const folder of gameFolders) {
@@ -189,15 +188,32 @@
                         
                         if (jsonResponse.ok) {
                             const gameData = await jsonResponse.json();
-                            console.log('קיבלתי נתונים משחק:', gameData);
+                            console.log('✅ קיבלתי נתונים משחק:', gameData);
                             
-                            // מתאימים את ה-paths כדי שיהיו נגישים מ-root של GitHub Pages
+                            // 🔑 הוסבר מרכזי: אנחנו לוקחים את ה-path המלא של התמונה מה-README.json!
+                            // אם כתוב `'games/LittleChef/THUMBNAIL.jpg'` - זה כבר path נכון ל-root!
                             let thumbnailUrl = gameData.thumbnail;
+                            
+                            // בדיקה: האם ה-thmnbail כתוב ככתובת מלאה או יחסית?
                             if (thumbnailUrl && !thumbnailUrl.startsWith('http')) {
-                                // מורידים את התיקיה מה-Path המלא ומשתמשים בה כתובת לתמונה
+                                // אם כתוב יחסית לתיקיה, נסחוף אותו ל-root
                                 const folderName = folder.split('/').pop();
-                                thumbnailUrl = `/${folderName}/${thumbnailUrl}`;
+                                
+                                // נסה להמיר את ה-path ללא הדרישות שמתחילות ב-'./' או ''
+                                let relativeThumbnail = thumbnailUrl;
+                                if (relativeThumbnail.startsWith('./')) {
+                                    relativeThumbnail = relativeThumbnail.substring(2);
+                                }
+                                if (relativeThumbnail.startsWith('..')) {
+                                    // תמונה מה-ROOT של המשחקים - זה כבר נכון!
+                                    thumbnailUrl = relativeThumbnail;
+                                } else {
+                                    // מוסיפים את התיקיה ל-path
+                                    thumbnailUrl = `${folderName}/${relativeThumbnail}`;
+                                }
                             }
+                            
+                            console.log('📸 path הסופי לתמונה:', thumbnailUrl);
                             
                             allGamesData.push({
                                 ...gameData,
@@ -206,15 +222,15 @@
                                 fullThumbnail: thumbnailUrl
                             });
                         } else {
-                            console.warn(`README.json לא נמצא ב-${folder}`);
+                            console.warn(`⚠️ README.json לא נמצא ב-${folder} (${jsonResponse.status})`);
                         }
                     } catch (error) {
-                        console.error(`שגיאה בקריאת JSON ל-${folder}:`, error);
+                        console.error(`❌ שגיאה בקריאת JSON ל-${folder}:`, error);
                     }
                 }
 
-                // מציגים את המשחקים אם קיבלנו נתונים
                 if (allGamesData.length > 0) {
+                    console.log('🎉 רנד משחקים:', allGamesData.length);
                     renderGames(allGamesData);
                 } else {
                     document.getElementById('gamesContainer').innerHTML = 
@@ -222,7 +238,7 @@
                 }
 
             } catch (error) {
-                console.error('שגיאה:', error);
+                console.error('❌ שגיאה:', error);
                 document.getElementById('gamesContainer').innerHTML = 
                     `<div class="empty-state">❌ ${error.message}<br><br>קבל את ה-console ב-browser כדי לראות יותר פרטים</div>`;
             }
@@ -232,17 +248,26 @@
             const container = document.getElementById('gamesContainer');
             
             if (games.length === 0) {
+                console.log('⚠️ אין משחקים לרנדר');
                 container.innerHTML = `<div class="empty-state">🎮 טען משחקים ל-repo כדי להתחיל!</div>`;
                 return;
             }
 
+            console.log('🖼️ רנדרינג', games.length, 'משחקים...');
             const cardsHtml = games.map(game => createGameCard(game)).join('');
             container.innerHTML = cardsHtml;
         }
 
         function createGameCard(game) {
-            // אם אין תמונה, משתמשים ב-THUMBNAIL.jpg מה-root של המשחק
-            const thumbnailSrc = game.thumbnail || `${game.path}/THUMBNAIL.jpg` || 'https://via.placeholder.com/600x400?text=No+Thumbnail';
+            // משתמשים ב-path שהכינו לך ה-frontend
+            const thumbnailSrc = game.fullThumbnail || `${game.path}/THUMBNAIL.jpg` || 'https://via.placeholder.com/600x400?text=No+Thumbnail';
+            
+            console.log('🎴 יצירת کارت משחק:', {
+                name: game.name,
+                path: game.path,
+                thumbnail: game.fullThumbnail,
+                fallbackThumbnail: `${game.path}/THUMBNAIL.jpg`
+            });
             
             return `
                 <a href="${game.path}/index.html" class="game-card" target="_blank">
